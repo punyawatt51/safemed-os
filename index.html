@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SafeMed OS - Neural Adherence Intelligence</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- React, ReactDOM, and Babel -->
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    
+    <style>
+        @keyframes subtle-glow { 0% { box-shadow: 0 0 5px rgba(59, 130, 246, 0.2); } 50% { box-shadow: 0 0 20px rgba(59, 130, 246, 0.4); } 100% { box-shadow: 0 0 5px rgba(59, 130, 246, 0.2); } }
+        .glow-card { animation: subtle-glow 4s infinite ease-in-out; }
+        .glass { background: rgba(15, 23, 42, 0.6); backdrop-filter: blur(20px); border: 1px solid rgba(255, 255, 255, 0.05); }
+        .hide-scrollbar::-webkit-scrollbar { display: none; }
+        body { background-color: #020617; }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        // --- ICONS (Inline SVG components for portability) ---
+        const Icon = ({ name, className = "w-6 h-6" }) => {
+            const icons = {
+                plus: <path d="M12 5v14M5 12h14" />,
+                trash: <path d="M3 6h18M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2M10 11v6M14 11v6" />,
+                alert: <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3ZM12 9v4M12 17h.01" />,
+                message: <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />,
+                info: <React.Fragment><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01" /></React.Fragment>,
+                globe: <React.Fragment><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20M2 12h20" /></React.Fragment>,
+                check: <React.Fragment><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4" /></React.Fragment>,
+                loader: <path d="M21 12a9 9 0 1 1-6.219-8.56" />,
+                x: <path d="M18 6 6 18M6 6l12 12" />,
+                stethoscope: <React.Fragment><path d="M4.8 2.3A.3.3 0 1 0 5 2H4a2 2 0 0 0-2 2v5a6 6 0 0 0 6 6v0a6 6 0 0 0 6-6V4a2 2 0 0 0-2-2h-1a.2.2 0 1 0 .3.3" /><path d="M8 15v1a6 6 0 0 0 6 6h2a6 6 0 0 0 6 6h2a6 6 0 0 0 6-6v-4" /><circle cx="20" cy="10" r="2" /></React.Fragment>,
+                pill: <React.Fragment><path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7" /></React.Fragment>,
+                phone: <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" />,
+                help: <React.Fragment><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3M12 17h.01" /></React.Fragment>,
+                book: <React.Fragment><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1-2.5-2.5Z"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v0A2.5 2.5 0 0 1 6.5 17H20" /></React.Fragment>,
+                chevron: <path d="m9 18 6-6-6-6" />,
+                up: <path d="M7 10v4h3v7h4v-7h3l-5-5-5 5z" />,
+                down: <path d="M7 14v-4h3V3h4v7h3l-5 5-5-5z" />,
+                thumbsUp: <path d="M7 10v12M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2h0a3.13 3.13 0 0 1 3 3.88Z" />,
+                thumbsDown: <path d="M17 14V2M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22h0a3.13 3.13 0 0 1-3-3.88Z" />,
+                sparkles: <path d="m12 3 1.912 5.813a2 2 0 0 0 1.275 1.275L21 12l-5.813 1.912a2 2 0 0 0-1.275 1.275L12 21l-1.912-5.813a2 2 0 0 0-1.275-1.275L3 12l5.813-1.912a2 2 0 0 0 1.275-1.275L12 3Z" />,
+                shield: <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />,
+                activity: <path d="M22 12h-4l-3 9L9 3l-3 9H2" />,
+                arrowUpRight: <path d="M7 7h10v10M7 17 17 7" />,
+                zap: <path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z" />,
+                dashboard: <React.Fragment><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></React.Fragment>
+            };
+            return (
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+                    {icons[name] || null}
+                </svg>
+            );
+        };
+
+        // --- CONFIGURATION ---
+        const apiKey = ""; 
+        const MODEL_NAME = "gemini-2.5-flash-preview-09-2025";
+
+        const DRUG_PREVIEWS = {
+            "aspirin": { en: "Blood thinner / Pain", th: "ยาละลายลิ่มเลือด / แก้ปวด", zh: "抗血小板 / 止痛" },
+            "metformin": { en: "Diabetes medication", th: "ยาเบาหวาน", zh: "糖尿病药物" },
+            "paracetamol": { en: "Pain / Fever", th: "ยาแก้ปวด / ลดไข้", zh: "止痛 / 退烧" },
+            "warfarin": { en: "Blood thinner", th: "ยาละลายลิ่มเลือด", zh: "抗凝血剂" },
+            "atorvastatin": { en: "Cholesterol", th: "ยาลดไขมันในเลือด", zh: "胆固醇药物" },
+            "amlodipine": { en: "Blood pressure", th: "ยาลดความดันโลหิต", zh: "血压药物" },
+            "lisinopril": { en: "Blood pressure", th: "ยาลดความดันโลหิต", zh: "血压药物" },
+            "ibuprofen": { en: "Pain / Inflammation", th: "ยาแก้ปวดอักเสบ", zh: "止痛 / 抗炎" },
+            "omeprazole": { en: "Stomach acid", th: "ยาลดกรดในกระเพาะ", zh: "胃酸药物" },
+            "losartan": { en: "Blood pressure", th: "ยาลดความดันโลหิต", zh: "血压药物" }
+        };
+
+        const translations = {
+            en: {
+                title: "SafeMed OS",
+                tagline: "Biological Interaction Intelligence",
+                langSwitch: "TH / ZH",
+                addMed: "Register Component",
+                placeholder: "Identify medication...",
+                myMeds: "Patient Bio-Inventory",
+                noMeds: "Inventory Empty",
+                redFlags: "Critical Hazards",
+                aiTitle: "SafeMed Neural Core",
+                aiPlaceholder: "Execute health query...",
+                aiDisclaimer: "Informational Core Only",
+                disclaimerBar: "Emergency Protocol: Dial 191 / 1669",
+                checkInteractions: "Run Diagnostic Analysis",
+                analyzing: "Synthesizing Data...",
+                howToUse: "System Manual",
+                close: "Deactivate",
+                should: "Optimization Path",
+                shouldNot: "Risk Mitigation",
+                conclusion: "Diagnostic Synthesis",
+                statusSafe: "System Ready",
+                statusWarning: "Hazards Detected",
+                guideSteps: [
+                    "Input medication chemical names into the registry.",
+                    "Verify bio-tags for inventory accuracy.",
+                    "Trigger Neural Diagnostic to synthesize safety paths.",
+                    "Strictly adhere to Optimization and Mitigation protocols."
+                ]
+            },
+            th: {
+                title: "SafeMed OS",
+                tagline: "ระบบอัจฉริยะวิเคราะห์ความปลอดภัยทางชีวภาพ",
+                langSwitch: "EN / ZH",
+                addMed: "ลงทะเบียนรายการยา",
+                placeholder: "ระบุชื่อยาที่ต้องการตรวจสอบ...",
+                myMeds: "คลังข้อมูลยาในร่างกาย",
+                noMeds: "ไม่มีข้อมูลยาในคลัง",
+                redFlags: "ข้อควรระวังวิกฤต",
+                aiTitle: "SafeMed Neural Core",
+                aiPlaceholder: "สอบถามข้อมูลสุขภาพ...",
+                aiDisclaimer: "ข้อมูลเพื่อการวิเคราะห์เบื้องต้นเท่านั้น",
+                disclaimerBar: "โปรโตคอลฉุกเฉิน: โทร 191 หรือ 1669",
+                checkInteractions: "เริ่มกระบวนการวิเคราะห์",
+                analyzing: "กำลังสังเคราะห์ข้อมูล...",
+                howToUse: "คู่มือระบบ",
+                close: "ปิดระบบ",
+                should: "แนวทางปฏิบัติที่แนะนำ",
+                shouldNot: "ความเสี่ยงที่ต้องหลีกเลี่ยง",
+                conclusion: "สรุปผลการวินิจฉัย",
+                statusSafe: "ระบบพร้อมทำงาน",
+                statusWarning: "ตรวจพบความเสี่ยง",
+                guideSteps: [
+                    "พิมพ์ชื่อยาเพื่อลงทะเบียนเข้าสู่ระบบ",
+                    "ตรวจสอบป้ายกำกับวัตถุประสงค์เพื่อความถูกต้อง",
+                    "กดปุ่ม 'วิเคราะห์' เพื่อให้ Neural Core ประมวลผลอันตราย",
+                    "ปฏิบัติตาม 'แนวทางปฏิบัติ' และ 'ความเสี่ยง' อย่างเคร่งครัด"
+                ]
+            },
+            zh: {
+                title: "SafeMed OS",
+                tagline: "生物相互作用智能分析系统",
+                langSwitch: "EN / TH",
+                addMed: "注册药品组件",
+                placeholder: "识别药物名称...",
+                myMeds: "患者生物清单",
+                noMeds: "清单为空",
+                redFlags: "关键安全隐患",
+                aiTitle: "SafeMed 神经核心",
+                aiPlaceholder: "执行健康查询...",
+                aiDisclaimer: "仅供信息参考",
+                disclaimerBar: "紧急协议：拨打 191 / 1669",
+                checkInteractions: "运行诊断分析",
+                analyzing: "正在合成数据...",
+                howToUse: "系统手册",
+                close: "停用系统",
+                should: "优化建议路径",
+                shouldNot: "风险缓解措施",
+                conclusion: "诊断综合报告",
+                statusSafe: "系统就绪",
+                statusWarning: "检测到危害",
+                guideSteps: [
+                    "在注册表中输入药物化学名称。",
+                    "验证生物标签以确保清单准确性。",
+                    "触发神经诊断以合成安全路径。",
+                    "严格遵守优化建议和风险缓解协议。"
+                ]
+            }
+        };
+
+        function App() {
+            const [lang, setLang] = useState(null); 
+            const [meds, setMeds] = useState([]);
+            const [inputValue, setInputValue] = useState("");
+            const [chat, setChat] = useState([]);
+            const [isAiLoading, setIsAiLoading] = useState(false);
+            const [showHelp, setShowHelp] = useState(false);
+            const scrollRef = useRef(null);
+
+            const t = lang ? translations[lang] : translations.en;
+
+            useEffect(() => {
+                if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+            }, [chat]);
+
+            const addMedication = (e) => {
+                e.preventDefault();
+                if (!inputValue.trim()) return;
+                if (!meds.includes(inputValue.trim())) {
+                    setMeds([...meds, inputValue.trim()]);
+                }
+                setInputValue("");
+            };
+
+            const removeMed = (index) => setMeds(meds.filter((_, i) => i !== index));
+
+            const getPreview = (name) => {
+                const key = name.toLowerCase().trim();
+                if (DRUG_PREVIEWS[key]) return DRUG_PREVIEWS[key][lang || 'en'];
+                return null;
+            };
+
+            const callGemini = async (prompt) => {
+                setIsAiLoading(true);
+                const langNames = { en: "English", th: "Thai", zh: "Chinese (Simplified)" };
+                const currentLangName = langNames[lang] || "English";
+                
+                const systemPrompt = `
+                    You are SafeMed Neural Core, an advanced clinical safety system.
+                    Current Medications in Inventory: ${meds.join(", ")}.
+                    STRICT LANGUAGE REQUIREMENT: You MUST respond entirely in ${currentLangName}.
+                    JSON Format Required:
+                    {
+                        "explanation": "Diagnostic summary in ${currentLangName} (Maximum 2 sentences).",
+                        "should_do": ["Clear action recommendation in ${currentLangName}", "Clear action recommendation in ${currentLangName}"],
+                        "should_not_do": ["Danger avoidance in ${currentLangName}", "Danger avoidance in ${currentLangName}"],
+                        "urgency": "low|medium|high"
+                    }
+                `;
+
+                const fetchWithRetry = async (retries = 0) => {
+                    try {
+                        const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODEL_NAME}:generateContent?key=${apiKey}`, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                                contents: [{ parts: [{ text: prompt }] }],
+                                systemInstruction: { parts: [{ text: systemPrompt }] },
+                                generationConfig: { responseMimeType: "application/json" }
+                            })
+                        });
+
+                        if (response.ok) {
+                            const data = await response.json();
+                            return JSON.parse(data.candidates?.[0]?.content?.parts?.[0]?.text);
+                        }
+
+                        if (response.status === 429 && retries < 5) {
+                            const delay = Math.pow(2, retries) * 1000;
+                            await new Promise(resolve => setTimeout(resolve, delay));
+                            return fetchWithRetry(retries + 1);
+                        }
+                        throw new Error("API Failure");
+                    } catch (err) {
+                        if (retries < 5) {
+                            const delay = Math.pow(2, retries) * 1000;
+                            await new Promise(resolve => setTimeout(resolve, delay));
+                            return fetchWithRetry(retries + 1);
+                        }
+                        throw err;
+                    }
+                };
+
+                try {
+                    const data = await fetchWithRetry();
+                    return data;
+                } catch (err) {
+                    return { 
+                        explanation: lang === 'zh' ? "连接核心时发生错误。" : lang === 'th' ? "เกิดข้อผิดพลาดในการเชื่อมต่อคอร์" : "Neural Core connection error.", 
+                        should_do: [], should_not_do: [], urgency: "high" 
+                    };
+                } finally {
+                    setIsAiLoading(false);
+                }
+            };
+
+            const handleAiAction = async (msg) => {
+                setChat(prev => [...prev, { role: 'user', text: msg }]);
+                const res = await callGemini(msg);
+                setChat(prev => [...prev, { role: 'assistant', data: res }]);
+            };
+
+            const toggleLang = () => {
+                if (lang === 'en') setLang('th');
+                else if (lang === 'th') setLang('zh');
+                else setLang('en');
+            };
+
+            if (!lang) {
+                return (
+                    <div className="min-h-screen bg-[#020617] flex items-center justify-center p-6 relative overflow-hidden">
+                        <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_50%,_#1e293b_0%,_#020617_100%)]"></div>
+                        <div className="absolute top-[20%] left-[20%] w-[30%] h-[30%] bg-blue-600/10 blur-[150px] animate-pulse"></div>
+                        <div className="absolute bottom-[20%] right-[20%] w-[30%] h-[30%] bg-indigo-600/10 blur-[150px] animate-pulse [animation-delay:1s]"></div>
+                        
+                        <div className="bg-slate-900/40 backdrop-blur-3xl p-12 rounded-[4rem] shadow-[0_0_100px_rgba(0,0,0,0.5)] max-w-lg w-full text-center border border-white/5 relative z-10">
+                            <div className="relative inline-block mb-10">
+                                <div className="absolute inset-0 bg-blue-500/20 blur-2xl rounded-full animate-ping"></div>
+                                <div className="bg-gradient-to-br from-blue-400 to-indigo-600 w-24 h-24 rounded-[2.5rem] flex items-center justify-center relative shadow-[0_0_30px_rgba(37,99,235,0.4)]">
+                                    <Icon name="shield" className="text-white w-12 h-12" />
+                                </div>
+                            </div>
+                            <h1 className="text-5xl font-black text-white mb-4 tracking-tighter bg-clip-text text-transparent bg-gradient-to-b from-white to-slate-400 uppercase">SAFEMED OS</h1>
+                            <p className="text-blue-300/60 mb-12 font-semibold text-xs uppercase tracking-[0.4em] px-4 leading-relaxed">Multilingual Neural Adherence Network</p>
+                            <div className="grid grid-cols-1 gap-3">
+                                <button onClick={() => setLang('zh')} className="group relative w-full py-5 bg-indigo-600 rounded-3xl overflow-hidden shadow-xl hover:shadow-indigo-500/50 transition-all">
+                                    <span className="relative text-white text-xl font-black">简体中文 🇨🇳</span>
+                                </button>
+                                <button onClick={() => setLang('th')} className="w-full py-5 bg-blue-600 text-white rounded-3xl text-xl font-black shadow-lg">
+                                    ภาษาไทย 🇹🇭
+                                </button>
+                                <button onClick={() => setLang('en')} className="w-full py-5 border border-white/10 bg-white/5 text-white/80 rounded-3xl text-xl font-bold hover:bg-white/10 transition-all">
+                                    English Protocol 🇺🇸
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                );
+            }
+
+            return (
+                <div className="min-h-screen bg-[#020617] text-slate-200 selection:bg-blue-500/30">
+                    {/* Futuristic Header */}
+                    <nav className="glass sticky top-0 z-50 px-8 h-20 flex items-center justify-between border-b border-white/5">
+                        <div className="flex items-center gap-4">
+                            <div className="relative">
+                                <div className="absolute inset-0 bg-blue-500/50 blur-lg animate-pulse"></div>
+                                <div className="bg-blue-600 p-2.5 rounded-xl relative">
+                                    <Icon name="zap" className="text-white w-6 h-6 fill-current" />
+                                </div>
+                            </div>
+                            <div>
+                                <h1 className="text-2xl font-black text-white tracking-tighter leading-none italic uppercase">SafeMed <span className="text-blue-500">OS</span></h1>
+                                <p className="text-[9px] font-black text-blue-400 uppercase tracking-[0.3em] mt-1.5 opacity-80">{t.tagline}</p>
+                            </div>
+                        </div>
+                        <div className="flex items-center gap-6">
+                            <button onClick={() => setShowHelp(true)} className="text-slate-400 hover:text-white transition-colors">
+                                <Icon name="help" className="w-6 h-6" />
+                            </button>
+                            <button onClick={toggleLang} className="bg-blue-600/10 border border-blue-500/30 text-blue-400 px-4 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-widest hover:bg-blue-500 hover:text-white transition-all">
+                                {t.langSwitch}
+                            </button>
+                        </div>
+                    </nav>
+
+                    <main className="max-w-[1600px] mx-auto px-6 py-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+                        {/* Dashboard Left */}
+                        <div className="lg:col-span-4 space-y-8 lg:sticky lg:top-28">
+                            <div className="glass p-8 rounded-[3rem] glow-card relative overflow-hidden">
+                                <h2 className="text-[11px] font-black uppercase tracking-[0.3em] text-blue-400 mb-6 flex items-center gap-2">
+                                    <Icon name="plus" className="w-4 h-4" /> {t.addMed}
+                                </h2>
+                                <form onSubmit={addMedication} className="relative space-y-3">
+                                    <input 
+                                        type="text" 
+                                        value={inputValue} 
+                                        onChange={(e) => setInputValue(e.target.value)} 
+                                        placeholder={t.placeholder}
+                                        className="w-full bg-slate-900/50 border border-white/10 rounded-2xl px-6 py-4 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none text-white text-lg transition-all"
+                                    />
+                                    <button type="submit" className="w-full bg-blue-600 text-white py-4 rounded-2xl font-black text-sm uppercase tracking-widest shadow-lg shadow-blue-900/20">
+                                        {lang === 'zh' ? '同步到清单' : lang === 'th' ? 'ซิงค์ข้อมูล' : 'Sync to Inventory'}
+                                    </button>
+                                </form>
+                            </div>
+
+                            <div className="glass p-8 rounded-[3rem] flex flex-col min-h-[500px]">
+                                <h2 className="text-[11px] font-black uppercase tracking-[0.3em] text-slate-500 flex items-center gap-2 mb-8">
+                                    <Icon name="dashboard" className="w-4 h-4" /> {t.myMeds}
+                                </h2>
+
+                                {meds.length === 0 ? (
+                                    <div className="flex-1 flex flex-col items-center justify-center opacity-20">
+                                        <Icon name="pill" className="w-20 h-20 mb-6" />
+                                        <p className="text-xs font-black uppercase tracking-widest">{t.noMeds}</p>
+                                    </div>
+                                ) : (
+                                    <div className="space-y-3 flex-1 overflow-y-auto max-h-[400px] hide-scrollbar">
+                                        {meds.map((med, i) => (
+                                            <div key={i} className="group flex items-center justify-between bg-white/5 border border-white/5 p-5 rounded-2xl hover:border-blue-500/30 transition-all">
+                                                <div className="flex items-center gap-4 text-left">
+                                                    <Icon name="pill" className="w-6 h-6 text-blue-400" />
+                                                    <div>
+                                                        <p className="font-bold text-white text-lg tracking-tight capitalize">{med}</p>
+                                                        {getPreview(med) && <span className="text-[9px] font-black text-blue-500/80 uppercase tracking-widest">{getPreview(med)}</span>}
+                                                    </div>
+                                                </div>
+                                                <button onClick={() => removeMed(i)} className="text-slate-600 hover:text-rose-500"><Icon name="trash" className="w-5 h-5" /></button>
+                                            </div>
+                                        ))}
+                                    </div>
+                                )}
+
+                                {meds.length > 0 && (
+                                    <button 
+                                        onClick={() => handleAiAction(t.checkInteractions)}
+                                        disabled={isAiLoading}
+                                        className="w-full mt-8 bg-white text-slate-900 py-5 rounded-2xl font-black text-sm uppercase tracking-widest shadow-2xl flex items-center justify-center gap-3"
+                                    >
+                                        {isAiLoading ? <Icon name="loader" className="w-5 h-5 animate-spin" /> : <Icon name="activity" className="w-5 h-5" />}
+                                        {isAiLoading ? t.analyzing : t.checkInteractions}
+                                    </button>
+                                )}
+                            </div>
+                        </div>
+
+                        {/* Neural Interface Right */}
+                        <div className="lg:col-span-8 flex flex-col h-[850px] glass rounded-[3rem] overflow-hidden border border-white/10 shadow-2xl">
+                            <div className="px-10 py-6 border-b border-white/5 bg-white/5 flex items-center justify-between">
+                                <div className="flex items-center gap-6">
+                                    <div className="bg-blue-600 w-16 h-16 rounded-full flex items-center justify-center shadow-lg relative">
+                                        <Icon name="sparkles" className="text-white w-8 h-8" />
+                                        <div className="absolute inset-0 bg-blue-600/30 blur-xl rounded-full animate-pulse"></div>
+                                    </div>
+                                    <h2 className="text-2xl font-black text-white tracking-tight">{t.aiTitle}</h2>
+                                </div>
+                            </div>
+
+                            <div ref={scrollRef} className="flex-1 overflow-y-auto p-10 space-y-12 bg-slate-900/20 hide-scrollbar">
+                                {chat.length === 0 && (
+                                    <div className="h-full flex flex-col items-center justify-center text-center px-20 opacity-30">
+                                        <Icon name="message" className="w-24 h-24 mb-8" />
+                                        <h3 className="text-2xl font-black text-white mb-2">{lang === 'zh' ? '等待指令传输' : lang === 'th' ? 'รอการรับส่งข้อมูล' : 'Awaiting Transmission'}</h3>
+                                    </div>
+                                )}
+
+                                {chat.map((msg, i) => (
+                                    <div key={i} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+                                        {msg.role === 'user' ? (
+                                            <div className="bg-blue-600 text-white px-10 py-5 rounded-[2.5rem] rounded-tr-none text-xl font-black shadow-2xl max-w-[80%]">
+                                                {msg.text}
+                                            </div>
+                                        ) : (
+                                            <div className="w-full space-y-10 max-w-[95%]">
+                                                <div className="bg-white/5 border border-white/10 p-10 rounded-[4rem] rounded-tl-none">
+                                                    <span className="text-xs font-black uppercase tracking-[0.4em] text-blue-400 flex items-center gap-2 mb-4">
+                                                        <Icon name="info" className="w-4 h-4" /> {t.conclusion}
+                                                    </span>
+                                                    <p className="text-2xl font-bold text-white/90 leading-tight italic">"{msg.data.explanation}"</p>
+                                                </div>
+
+                                                <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                                                    <div className="bg-emerald-600/20 border border-emerald-500/30 p-10 rounded-[3.5rem] shadow-2xl">
+                                                        <span className="text-[11px] font-black uppercase tracking-[0.3em] text-emerald-400 flex items-center gap-2 mb-8">
+                                                            <Icon name="thumbsUp" className="w-4 h-4" /> {t.should}
+                                                        </span>
+                                                        <ul className="space-y-6">
+                                                            {msg.data.should_do.map((item, idx) => (
+                                                                <li key={idx} className="text-base font-black text-emerald-50 flex gap-4"><span className="text-emerald-500">»</span> {item}</li>
+                                                            ))}
+                                                        </ul>
+                                                    </div>
+                                                    <div className="bg-rose-600/20 border border-rose-500/30 p-10 rounded-[3.5rem] shadow-2xl">
+                                                        <span className="text-[11px] font-black uppercase tracking-[0.3em] text-rose-400 flex items-center gap-2 mb-8">
+                                                            <Icon name="thumbsDown" className="w-4 h-4" /> {t.shouldNot}
+                                                        </span>
+                                                        <ul className="space-y-6">
+                                                            {msg.data.should_not_do.map((item, idx) => (
+                                                                <li key={idx} className="text-base font-black text-rose-50 flex gap-4"><span className="text-rose-500">×</span> {item}</li>
+                                                            ))}
+                                                        </ul>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        )}
+                                    </div>
+                                ))}
+                                {isAiLoading && (
+                                    <div className="flex justify-start">
+                                        <div className="bg-white/5 p-8 rounded-[2rem] border border-white/5 flex items-center gap-6">
+                                            <Icon name="loader" className="w-6 h-6 animate-spin text-blue-500" />
+                                            <span className="text-[10px] font-black text-slate-400 uppercase tracking-[0.4em]">{t.analyzing}</span>
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
+
+                            <form onSubmit={(e) => {
+                                e.preventDefault();
+                                const q = e.target.question.value;
+                                if (q) { handleAiAction(q); e.target.reset(); }
+                            }} className="p-10 bg-slate-900/40 border-t border-white/5 relative">
+                                <input 
+                                    name="question"
+                                    type="text"
+                                    placeholder={t.aiPlaceholder}
+                                    className="w-full bg-slate-950 border border-white/10 rounded-[2rem] pl-10 pr-20 py-6 focus:border-blue-500 outline-none text-xl text-white"
+                                />
+                                <button type="submit" className="absolute right-12 top-1/2 -translate-y-1/2 bg-blue-600 text-white p-4 rounded-2xl shadow-lg">
+                                    <Icon name="chevron" className="w-8 h-8" />
+                                </button>
+                            </form>
+                        </div>
+                    </main>
+
+                    {/* Footer Protocol */}
+                    <footer className="fixed bottom-0 left-0 right-0 glass py-5 px-12 z-50 flex items-center justify-between border-t border-white/10">
+                        <div className="flex items-center gap-3">
+                            <div className="w-2 h-2 bg-rose-500 rounded-full animate-ping"></div>
+                            <span className="text-[11px] font-black uppercase tracking-[0.3em] text-rose-500">{t.disclaimerBar}</span>
+                        </div>
+                        <div className="flex gap-6">
+                            <a href="tel:191" className="bg-white/5 px-8 py-2.5 rounded-xl text-sm font-black border border-white/10">191</a>
+                            <a href="tel:1669" className="bg-rose-600 px-8 py-2.5 rounded-xl text-sm font-black shadow-lg shadow-rose-900/40">1669</a>
+                        </div>
+                    </footer>
+
+                    {/* System Manual Modal */}
+                    {showHelp && (
+                        <div className="fixed inset-0 bg-[#020617]/95 backdrop-blur-2xl z-[100] flex items-center justify-center p-6">
+                            <div className="bg-slate-900 border border-white/10 rounded-[4rem] max-w-2xl w-full p-16 relative">
+                                <button onClick={() => setShowHelp(false)} className="absolute top-12 right-12 text-slate-500 hover:text-white"><Icon name="x" className="w-10 h-10" /></button>
+                                <h2 className="text-5xl font-black text-white mb-12 tracking-tighter uppercase italic">{t.howToUse}</h2>
+                                <div className="space-y-10">
+                                    {t.guideSteps.map((step, i) => (
+                                        <div key={i} className="flex gap-8 items-start">
+                                            <div className="bg-blue-600 text-white font-black w-14 h-14 rounded-3xl flex items-center justify-center flex-shrink-0 text-2xl">0{i + 1}</div>
+                                            <p className="text-slate-400 text-xl font-bold leading-tight pt-2">{step}</p>
+                                        </div>
+                                    ))}
+                                </div>
+                                <button onClick={() => setShowHelp(false)} className="w-full mt-16 bg-blue-600 text-white py-6 rounded-3xl font-black text-2xl uppercase shadow-2xl">Initialize System</button>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
